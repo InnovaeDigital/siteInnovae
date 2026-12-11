@@ -1264,8 +1264,14 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ quoteId: activeQuoteId })
           });
-          const payload = await response.json().catch(() => ({}));
-          if (!response.ok || !payload.url) throw new Error(payload.erro || 'Não foi possível iniciar o pagamento. Tente novamente.');
+          const rawResponse = await response.text();
+          let payload = {};
+          try { payload = rawResponse ? JSON.parse(rawResponse) : {}; }
+          catch { payload = { erro: `O servidor respondeu em formato inesperado (HTTP ${response.status}).` }; }
+          if (!response.ok || !payload.url) {
+            const detail = payload.erro || payload.message || payload.error || `A API não retornou um link de checkout (HTTP ${response.status}).`;
+            throw new Error(detail);
+          }
           window.location.assign(payload.url);
         } catch (error) {
           if (feedback) feedback.textContent = error.message || 'Falha ao conectar com a InfinitePay.';

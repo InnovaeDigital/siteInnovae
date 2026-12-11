@@ -261,15 +261,20 @@ function quoteTotalCents(quote) {
 async function infinitePayRequest(endpoint, payload) {
   const apiKey = String(process.env.INFINITEPAY_API_KEY || '').trim();
   if (!apiKey) throw new Error('INFINITEPAY_API_KEY não está configurada na Vercel.');
+  if (!apiKey.startsWith('inchk_')) {
+    throw new Error('A variável INFINITEPAY_API_KEY não parece ser uma chave do Checkout Integrado. Ela deve começar com inchk_. Confira a chave criada nas configurações do Checkout da InfinitePay.');
+  }
   const response = await fetch(`https://api.checkout.infinitepay.io/${endpoint}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Api-Key': apiKey },
     body: JSON.stringify(payload)
   });
-  const result = await response.json().catch(() => ({}));
+  const raw = await response.text();
+  let result = {};
+  try { result = raw ? JSON.parse(raw) : {}; } catch { result = { rawMessage: raw.slice(0, 500) }; }
   if (!response.ok) {
-    const message = result?.message || result?.error || result?.detail || `InfinitePay respondeu ${response.status}.`;
-    const error = new Error(message);
+    const message = result?.message || result?.error || result?.detail || result?.rawMessage || `InfinitePay respondeu HTTP ${response.status}.`;
+    const error = new Error(`InfinitePay (${response.status}): ${message}`);
     error.status = response.status >= 400 && response.status < 500 ? 400 : 502;
     throw error;
   }
@@ -352,6 +357,9 @@ export async function firebaseApi(req, res) {
       const handle = String(process.env.INFINITEPAY_HANDLE || '').trim().replace(/^\$/, '');
       if (!handle) throw new Error('INFINITEPAY_HANDLE não está configurada na Vercel.');
       const result = await infinitePayRequest('links', {
+        // A handle explícita ajuda a identificar a conta; a InfinitePay exige
+        // que ela pertença à mesma conta da API Key enviada no cabeçalho.
+        handle,
         items: [{ quantity: 1, price: amountCents, description: `Serviços Innovae Digital - orçamento ${quoteId}` }],
         order_nsu: orderNsu,
         redirect_url: `${baseUrl}/cliente.html?orcamento=${encodeURIComponent(quoteId)}`,
