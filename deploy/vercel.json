@@ -3,6 +3,18 @@
   "functions": {
     "api/[...path].js": {
       "maxDuration": 30
+    },
+    "api/payment/create.js": {
+      "maxDuration": 30
+    },
+    "api/payment/confirm.js": {
+      "maxDuration": 30
+    },
+    "api/payment-webhook.js": {
+      "maxDuration": 30
+    },
+    "api/health.js": {
+      "maxDuration": 30
     }
   },
   "headers": [

@@ -94,3 +94,13 @@ Se a API ainda não estiver habilitada, a conta não tiver o papel necessário o
 ## Instagram oficial
 
 O link oficial utilizado no site institucional e na página pública do orçamento é `https://www.instagram.com/innovae__digital/?hl=pt-br`.
+
+## Rotas explícitas de pagamento na Vercel
+
+Para evitar que o roteamento catch-all deixe de resolver o checkout em alguns deploys, o projeto também declara funções explícitas:
+- `POST /api/payment/create` — cria/reutiliza o checkout;
+- `POST /api/payment/confirm` — valida o retorno do checkout;
+- `POST /api/payment-webhook` — recebe o webhook da InfinitePay;
+- `GET /api/health` — diagnóstico de disponibilidade do backend.
+
+A rota catch-all permanece para as demais operações do painel. Após publicar, valide `https://SEU-DOMINIO/api/health`; uma resposta JSON confirma que a função da Vercel foi encontrada. O endpoint de health também acessa o Firestore e pode retornar um erro JSON caso a credencial de serviço esteja inválida.
