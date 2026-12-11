@@ -508,8 +508,11 @@ export async function firebaseApi(req, res) {
           storageBytes: null, storagePercentage: null, reads24h: null, writes24h: null, deletes24h: null,
           storageLimitBytes: 1024 ** 3, readLimitDaily: 50000, writeLimitDaily: 20000, deleteLimitDaily: 20000,
           updatedAt: new Date().toISOString(), source: 'Cloud Monitoring',
+          serviceAccountEmail: serviceAccount.client_email || null,
+          requiredRole: 'roles/monitoring.viewer',
+          monitoringApi: 'monitoring.googleapis.com',
           error: error.code === 403 || /permission|disabled|not been used/i.test(error.message)
-            ? `A conta de serviço precisa da Cloud Monitoring API habilitada e do papel Monitoring Viewer. Detalhe: ${error.message}`
+            ? `Permissão do Google Cloud negada. Habilite a Cloud Monitoring API e conceda Monitoring Viewer (roles/monitoring.viewer) à conta de serviço indicada abaixo. Detalhe: ${error.message}`
             : `Cloud Monitoring ainda não retornou as métricas. Detalhe: ${error.message}`
         });
       }

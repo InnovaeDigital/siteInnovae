@@ -72,14 +72,19 @@ Envie o conteúdo desta pasta para o repositório GitHub conectado à Vercel. A 
 
 O painel do proprietário consulta métricas oficiais do Cloud Monitoring para armazenamento de dados/índices e operações de leitura, gravação e exclusão, usando os tipos de métrica do recurso `firestore.googleapis.com/Database` (`document/read_ops_count`, `document/write_ops_count` e `document/delete_ops_count`). Os limites de referência exibidos são as cotas gratuitas do Firestore Standard: 1 GiB armazenado, 50.000 leituras/dia, 20.000 gravações/dia e 20.000 exclusões/dia. A cota de transferência de saída é 10 GiB/mês, mas não é exibida neste painel. As cotas são referências do nível gratuito, não limites universais do produto; a aplicação pode ficar sujeita às condições do plano e da conta. A franquia de saída de rede (10 GiB/mês no nível gratuito) não está incluída no painel. O indicador de armazenamento é o espaço de dados e índices do Firestore, não memória RAM de um servidor. As métricas do Cloud Monitoring podem atrasar alguns minutos.
 
-Para habilitar o monitoramento no Google Cloud: 
+Para corrigir `Permission denied` e habilitar o monitoramento no Google Cloud:
 
-1. Abra o projeto `innovaesystem` no Google Cloud Console.
-2. Em **APIs e serviços → Biblioteca**, habilite **Cloud Monitoring API** (`monitoring.googleapis.com`).
-3. Em **IAM e administrador → IAM**, localize a conta de serviço indicada pelo campo `client_email` do JSON Firebase Admin SDK usado na variável `FIREBASE_SERVICE_ACCOUNT_JSON`.
-4. Conceda a essa conta o papel **Monitoring Viewer** (`roles/monitoring.viewer`) no projeto. Esse papel é somente leitura.
-5. Não envie nem publique o JSON da conta de serviço. A variável secreta já cadastrada na Vercel permanece no backend.
-6. Após a publicação e a concessão da permissão, entre no painel como proprietário. O painel tentará atualizar as métricas a cada cinco minutos.
+1. Abra o projeto `innovaesystem` no Google Cloud Console e confirme o ID do projeto no seletor superior.
+2. Acesse **APIs e serviços → Biblioteca**, pesquise **Cloud Monitoring API** e clique em **Ativar** (`monitoring.googleapis.com`). Se já estiver ativa, não é necessário fazer nada nesta etapa.
+3. Acesse **IAM e administrador → IAM** e clique em **Conceder acesso**.
+4. No campo **Novos principais**, cole o e-mail exato da conta de serviço mostrado no painel, na linha **Conta que precisa da permissão Monitoring Viewer**. Esse e-mail vem do campo `client_email` do JSON armazenado em `FIREBASE_SERVICE_ACCOUNT_JSON` na Vercel.
+5. Em **Selecionar um papel**, escolha **Monitoring → Monitoring Viewer** (`roles/monitoring.viewer`). É uma permissão somente de leitura, necessária para consultar séries temporais do Cloud Monitoring.
+6. Clique em **Salvar**. Aguarde alguns minutos e atualize o painel da Innovae como proprietário.
+7. Se o e-mail da conta de serviço não aparecer no painel, abra Vercel → Project → Settings → Environment Variables e confirme que `FIREBASE_SERVICE_ACCOUNT_JSON` existe no ambiente Production e contém o JSON da conta de serviço do projeto `innovaesystem`. Não cole o JSON no GitHub, no chat ou em arquivos públicos.
+
+Atalhos: [Biblioteca de APIs do Google Cloud](https://console.cloud.google.com/apis/library/monitoring.googleapis.com?project=innovaesystem) · [IAM do projeto innovaesystem](https://console.cloud.google.com/iam-admin/iam?project=innovaesystem).
+
+A concessão do papel IAM e a ativação da API são alterações feitas no Google Cloud Console; não podem ser concluídas apenas substituindo os arquivos do site. Depois da autorização, as métricas podem levar alguns minutos para aparecer.
 
 Se a API ainda não estiver habilitada, a conta não tiver o papel necessário ou o Google ainda não tiver publicado as amostras, o painel exibirá que as métricas estão aguardando configuração/disponibilidade, em vez de inventar valores.
 
