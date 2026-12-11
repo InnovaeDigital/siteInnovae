@@ -8,7 +8,7 @@ Aplicação de orçamento, gestão de usuários e acompanhamento de clientes.
 - Firebase Authentication (e-mail/senha) para autenticação.
 - Firebase Admin SDK somente no backend (Vercel ou servidor Node local).
 - O Firestore permanece fechado para acesso direto pelo navegador; o backend usa Admin SDK.
-- O usuário principal é `davidpt62@gmail.com`, com perfil `owner` criado automaticamente na primeira consulta, desde que essa conta já exista no Firebase Authentication.
+- O usuário principal é `davidpt62@gmail.com` (David P. Tomé), com perfil `owner` sincronizado automaticamente na primeira consulta, desde que essa conta exista no Firebase Authentication. A rotina de listagem remove o acesso legado `david@innovae.com` e seu perfil residual, conforme solicitado pelo proprietário.
 
 ## Configuração na Vercel
 
@@ -70,7 +70,7 @@ Envie o conteúdo desta pasta para o repositório GitHub conectado à Vercel. A 
 
 ## Monitoramento de uso do Firestore
 
-O painel do proprietário consulta métricas oficiais do Cloud Monitoring para armazenamento de dados/índices e operações de leitura, gravação e exclusão. Os limites de referência exibidos são as cotas gratuitas do Firestore Standard: 1 GiB armazenado, 50.000 leituras/dia, 20.000 gravações/dia e 20.000 exclusões/dia. A cota de transferência de saída é 10 GiB/mês, mas não é exibida neste painel. As cotas são referências do nível gratuito, não limites universais do produto; a aplicação pode ficar sujeita às condições do plano e da conta. A franquia de saída de rede (10 GiB/mês no nível gratuito) não está incluída no painel. O indicador de armazenamento é o espaço de dados e índices do Firestore, não memória RAM de um servidor. As métricas do Cloud Monitoring podem atrasar alguns minutos.
+O painel do proprietário consulta métricas oficiais do Cloud Monitoring para armazenamento de dados/índices e operações de leitura, gravação e exclusão, usando os tipos de métrica do recurso `firestore.googleapis.com/Database` (`document/read_ops_count`, `document/write_ops_count` e `document/delete_ops_count`). Os limites de referência exibidos são as cotas gratuitas do Firestore Standard: 1 GiB armazenado, 50.000 leituras/dia, 20.000 gravações/dia e 20.000 exclusões/dia. A cota de transferência de saída é 10 GiB/mês, mas não é exibida neste painel. As cotas são referências do nível gratuito, não limites universais do produto; a aplicação pode ficar sujeita às condições do plano e da conta. A franquia de saída de rede (10 GiB/mês no nível gratuito) não está incluída no painel. O indicador de armazenamento é o espaço de dados e índices do Firestore, não memória RAM de um servidor. As métricas do Cloud Monitoring podem atrasar alguns minutos.
 
 Para habilitar o monitoramento no Google Cloud: 
 
@@ -82,3 +82,15 @@ Para habilitar o monitoramento no Google Cloud:
 6. Após a publicação e a concessão da permissão, entre no painel como proprietário. O painel tentará atualizar as métricas a cada cinco minutos.
 
 Se a API ainda não estiver habilitada, a conta não tiver o papel necessário ou o Google ainda não tiver publicado as amostras, o painel exibirá que as métricas estão aguardando configuração/disponibilidade, em vez de inventar valores.
+
+
+## Atualização da lista de orçamentos entre dispositivos
+
+- Após autenticar, o painel consulta novamente os orçamentos no Firestore (não depende da consulta inicial anterior ao token de sessão).
+- A seção Links para clientes inclui o botão **Atualizar lista**.
+- A lista também é atualizada quando o usuário retorna à aba no celular ou computador.
+- A consulta de listagem continua protegida por Firebase Authentication; todos os dispositivos devem entrar com uma conta autorizada no mesmo projeto.
+
+## Instagram oficial
+
+O link oficial utilizado no site institucional e na página pública do orçamento é `https://www.instagram.com/innovae__digital/?hl=pt-br`.

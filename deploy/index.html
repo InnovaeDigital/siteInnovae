@@ -405,6 +405,16 @@
         font-weight: 700;
       }
 
+      .section-title.client-links-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-right: 2px;
+      }
+      #refreshQuotes { font-size: 11px; padding: 7px 10px; white-space: nowrap; }
+      #refreshQuotes:disabled { opacity: .65; cursor: wait; }
+
       .section-title {
         margin: 20px 0 10px;
         font-size: 13px;
@@ -2096,7 +2106,7 @@
       <nav class="home-nav" aria-label="Navegação principal">
         <div class="nav-spacer" aria-hidden="true"></div>
         <div class="home-nav-links">
-          <a href="https://www.instagram.com/innovaedigital.midia/?hl=pt-br" target="_blank" rel="noopener noreferrer">Instagram</a>
+          <a href="https://www.instagram.com/innovae__digital/?hl=pt-br" target="_blank" rel="noopener noreferrer">Instagram</a>
           <a href="https://wa.me/5561933004316?text=Olá%2C%20vim%20pelo%20site%20da%20Innovae%20Digital." target="_blank" rel="noopener noreferrer">Contato</a>
           <a href="briefing.html">Briefing</a>
           <button class="system-entry" id="showLogin" type="button">Área interna</button>
@@ -2440,7 +2450,7 @@
             <button class="btn danger" id="clearDb" type="button">Limpar banco</button>
           </div>
           <input class="hidden-input" id="importDb" type="file" accept="application/json,.json" />
-          <div class="section-title">Links para clientes</div>
+          <div class="section-title client-links-heading"><span>Links para clientes</span><button class="btn" id="refreshQuotes" type="button">Atualizar lista</button></div>
           <div class="client-links" id="clientLinks"></div>
           <p class="hint">Os orçamentos, usuários e materiais ficam salvos na nuvem. O backup serve para transferir ou guardar uma cópia local.</p>
         </div>
@@ -2461,7 +2471,7 @@
               <div>
                 <div class="brand-line" data-preview="phoneCity"></div>
               </div>
-              <a class="brand-social" href="https://www.instagram.com/innovaedigital.midia/?hl=pt-br" target="_blank" rel="noopener noreferrer" aria-label="Abrir Instagram da Innovae Digital">
+              <a class="brand-social" href="https://www.instagram.com/innovae__digital/?hl=pt-br" target="_blank" rel="noopener noreferrer" aria-label="Abrir Instagram da Innovae Digital">
                 <svg class="instagram-icon" viewBox="0 0 24 24" aria-hidden="true">
                   <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"></rect>
                   <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"></circle>
@@ -2536,7 +2546,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script>
       const firebaseConfig = {
-        apiKey: "AIzaSyDBb6TVweNingtunwYPrmTdL395OoHN8Cw",
+        apiKey: "AIzaSyDBb6TVweNingtunwYPrmTdL3950oHN8Cw",
         authDomain: "innovaesystem.firebaseapp.com",
         projectId: "innovaesystem",
         storageBucket: "innovaesystem.firebasestorage.app",
@@ -2616,7 +2626,7 @@
         pixDisplayKey: "david-pecanha@jim.com",
         city: "Luziânia/GO",
         email: "innovaedigital.media@gmail.com",
-        social: "@innovaedigital.midia",
+        social: "@innovae__digital",
         pixName: "DAVID PECANHA TOME",
         pixCity: "LUZIANIA"
       };
@@ -2739,6 +2749,10 @@
         const userAdminPanel = document.querySelector(".user-admin");
         if (userAdminPanel) userAdminPanel.hidden = currentProfile?.role !== "owner";
         startCloudStorageUpdates();
+        // A lista precisa ser consultada depois que o Firebase Authentication
+        // restaurar/validar a sessão. A chamada feita na inicialização pode
+        // ocorrer antes do token estar disponível, especialmente em celulares.
+        renderDbStats();
         renderUsers();
         loadMaterialPresets().then((loadedMaterials) => {
           materialPresets = loadedMaterials;
@@ -3080,11 +3094,19 @@
       async function loadSavedQuotes() {
         try {
           const response = await apiRequest("/orcamentos", { cache: "no-store" });
-          const quotes = response.ok ? await response.json().catch(() => []) : [];
-          savedQuotes = Array.isArray(quotes) ? quotes.map((quote) => ({ ...quote, id: quote.id || quote._id })) : [];
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            const message = payload?.erro || payload?.message || `Falha ao consultar os orçamentos (HTTP ${response.status}).`;
+            throw new Error(message);
+          }
+          const quotes = Array.isArray(payload) ? payload : [];
+          savedQuotes = quotes.map((quote) => ({ ...quote, id: quote.id || quote._id }));
           return savedQuotes;
-        } catch {
+        } catch (error) {
           savedQuotes = [];
+          if (clientLinks) {
+            clientLinks.innerHTML = `<p class="hint">Não foi possível atualizar os orçamentos. ${escapeHtml(error?.message || "Verifique sua conexão e entre novamente.")}</p>`;
+          }
           return savedQuotes;
         }
       }
@@ -3122,7 +3144,7 @@
         const quotes = await loadSavedQuotes();
         byId('savedQuotesCount').textContent = quotes.length;
         byId('savedMaterialsCount').textContent = materialPresets.length;
-        renderClientLinks(quotes);
+        if (firebaseAuth.currentUser) renderClientLinks(quotes);
       }
 
       function getClientLink(record) {
@@ -4023,6 +4045,29 @@
         byId("createClientLink").addEventListener("click", createClientLink);
         byId("cancelEdit").addEventListener("click", cancelEditing);
         clientLinks.addEventListener("click", handleClientLinkAction);
+        byId("refreshQuotes").addEventListener("click", async () => {
+          const button = byId("refreshQuotes");
+          button.disabled = true;
+          button.textContent = "Atualizando...";
+          try {
+            await renderDbStats();
+            setStatus("Lista de orçamentos atualizada.");
+          } finally {
+            button.disabled = false;
+            button.textContent = "Atualizar lista";
+          }
+        });
+        // Atualiza a lista quando o usuário retorna à aba no celular ou no computador.
+        let lastQuotesRefreshAt = 0;
+        const refreshQuotesOnReturn = () => {
+          if (document.hidden || !firebaseAuth.currentUser) return;
+          const now = Date.now();
+          if (now - lastQuotesRefreshAt < 2500) return;
+          lastQuotesRefreshAt = now;
+          renderDbStats();
+        };
+        document.addEventListener("visibilitychange", refreshQuotesOnReturn);
+        window.addEventListener("focus", refreshQuotesOnReturn);
         byId("downloadPdfFile").addEventListener("click", downloadPdfFile);
         byId("sharePdfWhatsApp").addEventListener("click", sharePdfToWhatsApp);
         byId("downloadJpeg").addEventListener("click", downloadJpegFile);

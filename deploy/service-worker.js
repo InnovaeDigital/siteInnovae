@@ -1,4 +1,4 @@
-const CACHE_NAME = "innovae-site-cache-v32";
+const CACHE_NAME = "innovae-site-cache-v34";
 const ASSETS = [
   "/",
   "/index.html",

@@ -97,11 +97,12 @@ async function getFirestoreMonitoring(serviceAccount) {
   const end = new Date();
   const storageStart = new Date(end.getTime() - 15 * 60 * 1000);
   const dayStart = new Date(end.getTime() - 24 * 60 * 60 * 1000);
+  const databaseFilter = `resource.labels.project_id = \"${projectId}\" AND resource.labels.database_id = \"(default)\"`;
   const [storageSeries, readsSeries, writesSeries, deletesSeries] = await Promise.all([
-    queryMonitoringMetric(projectId, token, 'firestore.googleapis.com/storage/data_and_index_storage_bytes', storageStart.toISOString(), end.toISOString(), 'ALIGN_MAX', 60),
-    queryMonitoringMetric(projectId, token, 'firestore.googleapis.com/document/read_count', dayStart.toISOString(), end.toISOString(), 'ALIGN_SUM', 86400, 'firestore_instance', `resource.labels.project_id = \"${projectId}\"`),
-    queryMonitoringMetric(projectId, token, 'firestore.googleapis.com/document/write_count', dayStart.toISOString(), end.toISOString(), 'ALIGN_SUM', 86400, 'firestore_instance', `resource.labels.project_id = \"${projectId}\"`),
-    queryMonitoringMetric(projectId, token, 'firestore.googleapis.com/document/delete_count', dayStart.toISOString(), end.toISOString(), 'ALIGN_SUM', 86400, 'firestore_instance', `resource.labels.project_id = \"${projectId}\"`)
+    queryMonitoringMetric(projectId, token, 'firestore.googleapis.com/storage/data_and_index_storage_bytes', storageStart.toISOString(), end.toISOString(), 'ALIGN_MAX', 60, 'firestore.googleapis.com/Database', databaseFilter),
+    queryMonitoringMetric(projectId, token, 'firestore.googleapis.com/document/read_ops_count', dayStart.toISOString(), end.toISOString(), 'ALIGN_SUM', 60, 'firestore.googleapis.com/Database', databaseFilter),
+    queryMonitoringMetric(projectId, token, 'firestore.googleapis.com/document/write_ops_count', dayStart.toISOString(), end.toISOString(), 'ALIGN_SUM', 60, 'firestore.googleapis.com/Database', databaseFilter),
+    queryMonitoringMetric(projectId, token, 'firestore.googleapis.com/document/delete_ops_count', dayStart.toISOString(), end.toISOString(), 'ALIGN_SUM', 60, 'firestore.googleapis.com/Database', databaseFilter)
   ]);
   if (!storageSeries.length) throw new Error('As métricas de armazenamento do Firestore ainda não foram publicadas pelo Cloud Monitoring.');
   const storageBytes = metricValue(storageSeries, 'max');
@@ -147,15 +148,18 @@ async function getProfile(uid) {
   const ownerEmail = String(process.env.OWNER_EMAIL || 'davidpt62@gmail.com').trim().toLowerCase();
   if ((user.email || '').toLowerCase() === ownerEmail) {
     const profile = {
-      email: user.email,
+      ...(snap.exists ? snap.data() : {}),
+      email: ownerEmail,
       displayName: 'David P. Tomé',
       role: 'owner',
       active: true,
-      createdAt: new Date().toISOString()
+      createdAt: snap.exists ? (snap.data().createdAt || new Date().toISOString()) : new Date().toISOString()
     };
-    await ref.set(profile);
+    // Garante que o cadastro antigo não mantenha e-mail/nome/perfil desatualizados.
+    await ref.set(profile, { merge: true });
     return { uid, ...profile };
   }
+  if (snap.exists) return { uid, ...snap.data() };
   return null;
 }
 
@@ -197,17 +201,45 @@ function quoteData(data, existing = {}) {
 async function listUsers() {
   const { db, auth } = getFirebase();
   const ownerEmail = String(process.env.OWNER_EMAIL || 'davidpt62@gmail.com').trim().toLowerCase();
+  let owner = null;
   try {
-    const owner = await auth.getUserByEmail(ownerEmail);
+    owner = await auth.getUserByEmail(ownerEmail);
     await getProfile(owner.uid);
   } catch (error) {
     if (error.code !== 'auth/user-not-found') throw error;
   }
+
+  // O usuário solicitou a remoção do acesso antigo. Só executa a limpeza
+  // depois de confirmar que a conta proprietária nova existe e é diferente.
+  const legacyOwnerEmail = 'david@innovae.com';
+  if (owner && owner.email?.toLowerCase() === ownerEmail && ownerEmail !== legacyOwnerEmail) {
+    try {
+      const legacyUser = await auth.getUserByEmail(legacyOwnerEmail);
+      if (legacyUser.uid !== owner.uid) {
+        await db.collection('users').doc(legacyUser.uid).delete().catch(() => {});
+        await auth.deleteUser(legacyUser.uid);
+      }
+    } catch (error) {
+      if (error.code !== 'auth/user-not-found') throw error;
+      // Se o usuário Auth já não existe, remove somente eventual perfil residual.
+      const staleProfiles = await db.collection('users').where('email', '==', legacyOwnerEmail).get();
+      if (!staleProfiles.empty) {
+        const batch = db.batch();
+        staleProfiles.docs.forEach((doc) => batch.delete(doc.ref));
+        await batch.commit();
+      }
+    }
+  }
+
   const snap = await db.collection('users').where('active', '==', true).get();
-  return snap.docs.map((doc) => {
+  const unique = new Map();
+  snap.docs.forEach((doc) => {
     const user = doc.data();
-    return { uid: doc.id, email: user.email, displayName: user.displayName, role: user.role };
-  }).sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : a.displayName.localeCompare(b.displayName, 'pt-BR')));
+    const email = String(user.email || '').trim().toLowerCase();
+    if (!email || email === legacyOwnerEmail) return;
+    unique.set(email, { uid: doc.id, email, displayName: user.displayName, role: user.role });
+  });
+  return [...unique.values()].sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : String(a.displayName || a.email).localeCompare(String(b.displayName || b.email), 'pt-BR')));
 }
 
 
@@ -469,8 +501,8 @@ export async function firebaseApi(req, res) {
           storageLimitBytes: 1024 ** 3, readLimitDaily: 50000, writeLimitDaily: 20000, deleteLimitDaily: 20000,
           updatedAt: new Date().toISOString(), source: 'Cloud Monitoring',
           error: error.code === 403 || /permission|disabled|not been used/i.test(error.message)
-            ? 'Ative a Cloud Monitoring API e conceda o papel Monitoring Viewer à conta de serviço do Firebase.'
-            : 'As métricas ainda não estão disponíveis. O Google Cloud pode levar alguns minutos para publicá-las.'
+            ? `A conta de serviço precisa da Cloud Monitoring API habilitada e do papel Monitoring Viewer. Detalhe: ${error.message}`
+            : `Cloud Monitoring ainda não retornou as métricas. Detalhe: ${error.message}`
         });
       }
     }
