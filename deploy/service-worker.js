@@ -1,8 +1,9 @@
-const CACHE_NAME = "innovae-site-cache-v34";
+const CACHE_NAME = "innovae-site-cache-v35";
 const ASSETS = [
   "/",
   "/index.html",
   "/cliente.html",
+  "/briefing.html",
   "/manifest.webmanifest",
   "/logo-innovae.webp",
   "/app-icon.svg"

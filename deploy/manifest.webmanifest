@@ -1,19 +1,18 @@
 {
-  "name": "Gerador de Orçamentos Innovae",
-  "short_name": "Orçamentos",
-  "description": "Gerador de orçamentos em modo escuro com instalação na tela de início.",
-  "start_url": "/index.html",
+  "name": "Innovae Digital",
+  "short_name": "Innovae",
+  "description": "Design gráfico, impressão e comunicação visual.",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#07080f",
-  "theme_color": "#0a0b17",
+  "background_color": "#050505",
+  "theme_color": "#fff200",
   "icons": [
     {
-      "src": "app-icon.svg",
+      "src": "/app-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ]
 }
-

@@ -154,7 +154,7 @@
       const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
       const clean = (value) => String(value || "").trim();
       const value = (id) => clean($("#" + id)?.value);
-      const escapeHtml = (text) => text.replace(/[&<>"']/g, (character) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#039;" }[character]));
+      const escapeHtml = (text) => text.replace(/[&<>"']/g, (character) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#303030;" }[character]));
       const answer = (label, text) => `🔹 ${label}\n${text || "Não informado."}\n`;
       const divider = "━━━━━━━━━━━━━━━━━━━━";
       const businessGroups = { material:{items:["Flyer","Post para Feed","Story","Carrossel","Banner","Material para impressão","Logomarca / Identidade Visual","Outro"],multi:true}, style:{items:["Moderno","Minimalista","Elegante","Impactante","Corporativo","Livre criação do designer"],multi:true}, identity:{items:["Sim","Não"],multi:false}, references:{items:["Sim","Não"],multi:false} };

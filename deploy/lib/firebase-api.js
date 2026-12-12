@@ -495,27 +495,24 @@ export async function firebaseApi(req, res) {
 
     if (path === '/stats' && method === 'GET') {
       await requireUser(req, ['owner']);
-      let serviceAccount;
-      try { serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '{}'); }
-      catch { serviceAccount = {}; }
-      try {
-        const monitoring = await getFirestoreMonitoring(serviceAccount);
-        return send(res, 200, monitoring);
-      } catch (error) {
-        console.warn('Cloud Monitoring indisponível:', error.message);
-        return send(res, 200, {
-          available: false, projectId: serviceAccount.project_id || 'innovaesystem',
-          storageBytes: null, storagePercentage: null, reads24h: null, writes24h: null, deletes24h: null,
-          storageLimitBytes: 1024 ** 3, readLimitDaily: 50000, writeLimitDaily: 20000, deleteLimitDaily: 20000,
-          updatedAt: new Date().toISOString(), source: 'Cloud Monitoring',
-          serviceAccountEmail: serviceAccount.client_email || null,
-          requiredRole: 'roles/monitoring.viewer',
-          monitoringApi: 'monitoring.googleapis.com',
-          error: error.code === 403 || /permission|disabled|not been used/i.test(error.message)
-            ? `Permissão do Google Cloud negada. Habilite a Cloud Monitoring API e conceda Monitoring Viewer (roles/monitoring.viewer) à conta de serviço indicada abaixo. Detalhe: ${error.message}`
-            : `Cloud Monitoring ainda não retornou as métricas. Detalhe: ${error.message}`
-        });
-      }
+      return send(res, 200, {
+        available: false,
+        plan: 'Spark',
+        billingRequiredForCloudMonitoring: true,
+        projectId: 'innovaesystem',
+        storageBytes: null,
+        storagePercentage: null,
+        reads24h: null,
+        writes24h: null,
+        deletes24h: null,
+        storageLimitBytes: 1024 ** 3,
+        readLimitDaily: 50000,
+        writeLimitDaily: 20000,
+        deleteLimitDaily: 20000,
+        updatedAt: new Date().toISOString(),
+        source: 'Firebase Spark',
+        error: 'O monitoramento detalhado via Cloud Monitoring exige faturamento habilitado. O projeto permanece no plano gratuito Spark; consulte o uso disponível no Firebase Console.'
+      });
     }
 
     if (path === '/export-all' && method === 'GET') {
